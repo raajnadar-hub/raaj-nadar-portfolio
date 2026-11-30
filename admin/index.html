@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raaj Nadar | CMS Admin</title>
+<style>
+:root{--bg:#0b0b0d;--panel:#151518;--line:#302a20;--gold:#d5ae62;--text:#f3f0e9;--muted:#aaa39a;--red:#e58d83;--green:#9ac9a3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,Arial,sans-serif}
+header{padding:22px 5vw;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:20px;letter-spacing:.12em}.brand b{color:var(--gold)}a{color:var(--gold)}main{max-width:1180px;margin:34px auto;padding:0 22px}
+h1{font-size:clamp(27px,4vw,42px);margin:0 0 8px}h2{font-size:18px;color:var(--gold);margin:0 0 14px}
+.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:250px 1fr;gap:22px;margin-top:26px}
+nav,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+nav button{display:block;width:100%;text-align:left;background:none;color:var(--text);border:0;border-radius:8px;padding:12px;cursor:pointer}
+nav button.active,nav button:hover{background:#282217;color:var(--gold)}
+textarea,input{width:100%;background:#09090a;border:1px solid #40392d;border-radius:9px;color:var(--text);padding:12px;font:14px/1.5 ui-monospace,monospace}
+textarea{min-height:480px;resize:vertical}input{margin:8px 0 12px}
+button.action{border:1px solid var(--gold);background:var(--gold);color:#15110a;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer}
+button.secondary{background:transparent;color:var(--gold)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.status{margin-top:14px;color:var(--muted);min-height:24px}.status.ok{color:var(--green)}.status.err{color:var(--red)}
+.help{font-size:13px;color:var(--muted);margin:8px 0 16px}.hidden{display:none}
+@media(max-width:760px){.layout{grid-template-columns:1fr}nav{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}textarea{min-height:380px}}
+</style></head>
+<body>
+<header><div class="brand">RAAJ <b>NADAR</b> <span class="muted">/ CMS</span></div><a href="/" target="_blank">View public website ↗</a></header>
+<main>
+<h1>Website Control Centre</h1><p class="muted">Manage the content that appears on your public portfolio. Changes are published when you save.</p>
+<div class="layout">
+<nav>
+<button class="active" data-tab="editor">Content Editor</button>
+<button data-tab="ai">AI Writing Assistant</button>
+<button data-tab="guide">CMS Guide</button>
+</nav>
+<section class="panel" id="editor">
+<h2>Website content</h2>
+<p class="help">The editor uses structured JSON so all portfolio sections can be managed in one place. Keep the field names and JSON syntax intact. A backup of your current content is available by copying the editor text before making changes.</p>
+<textarea id="content" spellcheck="false" aria-label="Website content JSON"></textarea>
+<div class="actions"><button class="action" id="save">Save & publish content</button><button class="action secondary" id="reload">Reload saved version</button></div>
+<div class="status" id="editorStatus" role="status"></div>
+</section>
+<section class="panel hidden" id="ai">
+<h2>AI Writing Assistant</h2>
+<p class="help">Ask for a biography rewrite, project description, portfolio introduction, or other website copy. Review every factual claim before publishing.</p>
+<label for="prompt">What should the AI help write?</label>
+<input id="prompt" placeholder="e.g. Rewrite this project description in a premium, cinematic tone.">
+<label for="draft">Existing draft (optional)</label>
+<textarea id="draft" style="min-height:150px" placeholder="Paste the current copy here..."></textarea>
+<div class="actions"><button class="action" id="generate">Generate draft</button><button class="action secondary" id="copy">Copy result</button></div>
+<label for="result">AI suggestion</label><textarea id="result" style="min-height:190px" placeholder="Your AI-generated draft will appear here..."></textarea>
+<div class="status" id="aiStatus" role="status"></div>
+</section>
+<section class="panel hidden" id="guide">
+<h2>Before going live</h2>
+<ol>
+<li>Create a Cloudflare D1 database and apply <code>schema.sql</code> followed by <code>seed.sql</code>.</li>
+<li>Bind the database to this Pages project using the binding name <code>DB</code>.</li>
+<li>Enable the Workers AI binding with the name <code>AI</code>.</li>
+<li>Protect both <code>/admin/*</code> and <code>/api/admin/*</code> using Cloudflare Access.</li>
+<li>Set <code>ADMIN_EMAILS</code> to the exact email address permitted to edit the site.</li>
+<li>Deploy the project and test admin login, content saving, and public rendering.</li>
+</ol>
+<p class="help">The admin screen is not protected by a built-in password. Its security depends on Cloudflare Access being correctly configured before public deployment. Do not expose admin routes without Access protection.</p>
+</section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function load(){const r=await fetch('/api/admin/content');if(!r.ok)throw new Error((await r.text())||'Unable to load content');const j=await r.json();$('content').value=JSON.stringify(j.content,null,2);$('editorStatus').textContent='Saved version loaded.';}
+$('save').onclick=async()=>{try{const content=JSON.parse($('content').value);const r=await fetch('/api/admin/content',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({content})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Save failed');$('editorStatus').textContent='Saved. Public website content is updated.';$('editorStatus').className='status ok';}catch(e){$('editorStatus').textContent=e.message;$('editorStatus').className='status err';}};
+$('reload').onclick=()=>load().catch(e=>{$('editorStatus').textContent=e.message;$('editorStatus').className='status err';});
+$('generate').onclick=async()=>{try{$('aiStatus').textContent='Generating…';const r=await fetch('/api/admin/ai-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:$('prompt').value,draft:$('draft').value})});const j=await r.json();if(!r.ok)throw new Error(j.error||'AI request failed');$('result').value=j.draft||'';$('aiStatus').textContent='Draft generated. Verify facts before use.';$('aiStatus').className='status ok';}catch(e){$('aiStatus').textContent=e.message;$('aiStatus').className='status err';}};
+$('copy').onclick=async()=>{await navigator.clipboard.writeText($('result').value);$('aiStatus').textContent='Draft copied.';$('aiStatus').className='status ok';};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));['editor','ai','guide'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));});
+load().catch(e=>{$('editorStatus').textContent=e.message;$('editorStatus').className='status err';});
+</script></body></html>
